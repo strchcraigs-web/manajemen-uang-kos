@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>KosTrack - Manajemen Keuangan Mahasiswa</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+    <header>
+        <h1>KosTrack</h1>
+        <p>Kontrol Uang Bulanan & Bertahan Hidup Sampai Akhir Bulan</p>
+    </header>
+
+    <!-- Layar Login -->
+    <div id="login-box" class="panel" style="max-width: 400px; margin: 2.5rem auto;">
+        <h2 style="margin-bottom: 1rem; text-align: center;">Masuk ke KosTrack</h2>
+        <form id="form-login">
+            <div class="form-group">
+                <label>Email</label>
+                <input type="email" id="login-email" placeholder="Masukkan email Anda" required>
+            </div>
+            <div class="form-group">
+                <label>Password</label>
+                <input type="password" id="login-password" placeholder="Masukkan password" required>
+            </div>
+            <button type="submit" class="btn-primary" id="btn-login">Masuk</button>
+        </form>
+        <p id="login-error" style="color: #dc2626; margin-top: 0.8rem; font-size: 0.9rem; text-align: center;"></p>
+    </div>
+
+    <!-- Konten Utama (Muncul Setelah Login) -->
+    <main id="app-content" class="container hidden">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+            <span id="user-info" style="font-size: 0.9rem; color: #64748b;"></span>
+            <button id="btn-logout" class="btn-danger">Keluar (Logout)</button>
+        </div>
+
+        <!-- Peringatan Dinamis -->
+        <div id="alert-box" class="alert hidden"></div>
+
+        <!-- Ringkasan Saldo & Target Bertahan -->
+        <section class="grid-cards">
+            <div class="card">
+                <h3>Sisa Uang Saat Ini</h3>
+                <p id="sisa-saldo" class="angka utama">Rp 0</p>
+                <small id="info-dana-awal">Total Pemasukan: Rp 0</small>
+            </div>
+            <div class="card">
+                <h3>Batas Aman Harian</h3>
+                <p id="batas-harian" class="angka aman">Rp 0 / hari</p>
+                <small id="sisa-hari-teks">Untuk sisa 30 hari</small>
+            </div>
+            <div class="card">
+                <h3>Pengeluaran Hari Ini</h3>
+                <p id="keluar-hari-ini" class="angka">Rp 0</p>
+                <small id="status-harian">Status: Aman</small>
+            </div>
+            <div class="card">
+                <h3>Estimasi Bertahan</h3>
+                <p id="estimasi-hari" class="angka">0 Hari</p>
+                <small>Berdasarkan rata-rata pengeluaranmu</small>
+            </div>
+        </section>
+
+        <!-- Pengaturan Target Waktu & Dana Awal -->
+        <section class="panel">
+            <h2>Atur Target Bertahan & Dana Bulanan</h2>
+            <form id="form-target" class="inline-form">
+                <div>
+                    <label>Target Cukup Untuk (Hari):</label>
+                    <input type="number" id="input-target-hari" min="1" max="365" value="30" required>
+                </div>
+                <button type="submit" class="btn-secondary">Simpan Target Waktu</button>
+            </form>
+        </section>
+
+        <!-- Form Tambah Dana & Catat Pengeluaran -->
+        <section class="grid-two">
+            <div class="panel">
+                <h2>Catat Transaksi / Tambah Dana</h2>
+                <form id="form-transaksi">
+                    <div class="form-group">
+                        <label>Jenis Transaksi</label>
+                        <select id="jenis" required>
+                            <option value="pengeluaran">Pengeluaran (Beli Barang/Makan)</option>
+                            <option value="pemasukan">Tambah Dana (Kiriman Ortu/Gaji)</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Kategori</label>
+                        <select id="kategori" required>
+                            <option value="Makan & Minum">Makan & Minum</option>
+                            <option value="Kos, Listrik & Kuota">Kos, Listrik & Kuota</option>
+                            <option value="Kuliah & Print">Kuliah & Print</option>
+                            <option value="Transportasi">Transportasi</option>
+                            <option value="Hiburan / Nongkrong">Hiburan / Nongkrong</option>
+                            <option value="Kiriman / Pemasukan">Kiriman / Pemasukan</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Nominal (Rp)</label>
+                        <input type="number" id="nominal" placeholder="Contoh: 15000" min="100" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Keterangan Barang / Sumber Dana</label>
+                        <input type="text" id="keterangan" placeholder="Contoh: Nasi Padang + Es Teh" required>
+                    </div>
+                    <div class="form-group" id="grup-foto">
+                        <label>Foto Barang / Struk (Opsional)</label>
+                        <input type="file" id="foto-barang" accept="image/*" capture="environment">
+                    </div>
+                    <button type="submit" class="btn-primary" id="btn-simpan">Simpan Transaksi</button>
+                </form>
+            </div>
+
+            <!-- Grafik & Tips Hemat -->
+            <div class="panel">
+                <h2>Grafik Pemasukan vs Pengeluaran (Bulan Ini)</h2>
+                <div class="chart-container">
+                    <canvas id="grafikKeuangan"></canvas>
+                </div>
+
+                <div class="tips-box">
+                    <h3>Tips Hemat Sesuai Budgetmu</h3>
+                    <p id="tips-hemat-teks">Masukkan dana bulanan dan target hari untuk melihat strategi hematmu.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Riwayat Transaksi & Galeri Barang -->
+        <section class="panel">
+            <div class="header-riwayat">
+                <h2>Riwayat Transaksi & Bukti Barang</h2>
+                <button id="btn-export" class="btn-secondary">Export Laporan (CSV)</button>
+            </div>
+            <div class="table-responsive">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Tanggal</th>
+                            <th>Jenis</th>
+                            <th>Kategori</th>
+                            <th>Keterangan</th>
+                            <th>Nominal</th>
+                            <th>Foto Barang</th>
+                            <th>Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tabel-transaksi"></tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+
+    <!-- Modal Preview Foto -->
+    <div id="modal-foto" class="modal hidden" onclick="tutupModal()">
+        <img id="img-preview" src="" alt="Bukti Barang">
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
